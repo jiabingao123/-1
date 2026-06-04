@@ -1,9 +1,17 @@
 # -*- coding:utf-8 -*-
+import os
+import sys
+import re
+import logging
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+from config import RTMP_OUTPUT_URL, SOCKET_AUTH_TOKEN
+
+logger = logging.getLogger(__name__)
+
 from main_window import Ui_MainWindow
 from sub_window import App
 
-import sys
-#sys.path.remove('/opt/ros/kinetic/lib/python2.7/dist-packages')
 import cv2
 
 from datetime import datetime
@@ -115,7 +123,7 @@ class Main(QtWidgets.QMainWindow, Ui_MainWindow):
 		else:
 			# 如果之前是连接状态(connect),则按钮显示是`close`,需要将按钮改为`connect`
 			#并且关闭socket
-			print("set socket close")
+			logger.info("set socket close")
 			self.pushButton.setText("connect")
 			self.stop_socket_event.set()
 		self.socket_state = not self.socket_state		
@@ -133,16 +141,16 @@ class Main(QtWidgets.QMainWindow, Ui_MainWindow):
 	def rtmpTextchanged(self):
 		self.rtmp_address = str(self.lineEdit.text())
 		self.rtmp_deal_address = self.rtmp_address
-		print(self.lineEdit.text())
+		logger.debug('RTMP address set: %s', self.lineEdit.text())
 
 
 	def ipAddressChanged(self):
 		self.ip_address = self.lineEdit_2.text()
-		print(self.ip_address)
+		logger.debug('IP address set: %s', self.ip_address)
 
 	def portChanged(self):
 		self.port_address = self.lineEdit_3.text()
-		print(self.port_address)
+		logger.debug('Port set: %s', self.port_address)
 
 
 
@@ -153,11 +161,26 @@ class Main(QtWidgets.QMainWindow, Ui_MainWindow):
 				break
 			time.sleep(0.5)
 
+		# --- input validation ---
+		ip_pattern = re.compile(
+			r'^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|localhost|[a-zA-Z0-9._-]+)$'
+		)
+		if not ip_pattern.match(self.ip_address):
+			logger.error('Invalid IP address: %s', self.ip_address)
+			return
+		try:
+			port = int(self.port_address)
+			if not (1 <= port <= 65535):
+				raise ValueError
+		except ValueError:
+			logger.error('Invalid port number: %s', self.port_address)
+			return
+
 		self.mysel = selectors.DefaultSelector()
 
 		# 连接是一个阻塞操作， 因此在返回之后调用 setblocking() 方法
-		server_address = (self.ip_address, int(self.port_address))
-		print('connecting to {} port {}'.format(*server_address))
+		server_address = (self.ip_address, port)
+		logger.info('connecting to %s port %s', *server_address)
 		sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 		sock.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
 		sock.connect(server_address)
@@ -222,7 +245,7 @@ class Main(QtWidgets.QMainWindow, Ui_MainWindow):
 
 			# 如果关闭连接
 			if self.stop_socket_event.is_set():
-				print("socket close")
+				logger.info("socket close")
 				time.sleep(0.1)
 				sock.sendall("exit".encode())
 				self.stop_socket_event.clear()
@@ -235,7 +258,7 @@ class Main(QtWidgets.QMainWindow, Ui_MainWindow):
 			# 目标检测
 			if self.target_detect.isChecked():
 				current_state = 1
-				self.rtmp_deal_address = "rtmp://101.132.236.124/live/stream"
+						self.rtmp_deal_address = RTMP_OUTPUT_URL
 
 				# 交通灯检测
 				if self.traffic_light_detect.isChecked():
@@ -322,7 +345,7 @@ class Main(QtWidgets.QMainWindow, Ui_MainWindow):
 
 			if self.target_detect.isChecked():
 					self.logQueue.put(self.log_info)
-		print("socket finish")
+		logger.info("socket finish")
 
 
 
@@ -369,7 +392,7 @@ class Main(QtWidgets.QMainWindow, Ui_MainWindow):
 
 
 	def display_video(self):		
-		print("display")
+		logger.debug("display")
 		# "rtmp://kevinnan.org.cn/live/livestream"
 		# "rtmp://kevinnan.org.cn/live/stream"
 
@@ -387,7 +410,7 @@ class Main(QtWidgets.QMainWindow, Ui_MainWindow):
 		self.FPS = 1 / int(self.cap.get(cv2.CAP_PROP_FPS))
 		self.FPS_MS = int(self.FPS * 1000)
 
-		print("display_2")
+		logger.debug("display_2")
 		while self.cap.isOpened():	
 			#print("duse...1")
 			ret, frame = self.cap.read()
@@ -435,8 +458,8 @@ class Main(QtWidgets.QMainWindow, Ui_MainWindow):
 			self.break_traffic_label.setVisible(False)
 			self.license_graph.clear()
 			self.license_result.clear()
-		except:
-			print("资源释放错误")
+		except (cv2.error, RuntimeError) as e:
+			logger.error("资源释放错误: %s", e)
 		
 
 

@@ -1,4 +1,35 @@
-bin
-lib
-lib64
-yolov3/weights
+# Logs (may contain PII such as license plates)
+log/*.txt
+log/*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environment
+bin/
+lib/
+include/
+pyvenv.cfg
+.venv/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Model weights (large files)
+yolov3/weights/*.weights
+
+# Environment / secrets
+.env
+.env.*

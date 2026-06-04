@@ -1,22 +1,32 @@
 """
-Pythom多进程处理rtmp视频流，并推流
+Python多进程处理rtmp视频流，并推流
 """
 
 # -*- coding:utf-8 -*-
-# ffmpeg -re -stream_loop -1 -i traffic.flv -c copy -f flv rtmp://101.132.236.124/live/livestream
-# rtmp://101.132.236.124/live/stream
+import os
+import sys
 import selectors
 import socket
-import pickle
 import json
+import logging
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+from config import (
+    RTMP_INPUT_URL, RTMP_OUTPUT_URL,
+    SOCKET_HOST, SOCKET_PORT, SOCKET_AUTH_TOKEN,
+)
+
+logger = logging.getLogger(__name__)
 
 import threading
 import multiprocessing
 import subprocess as sp
 import time
-import sys 
-# 机器上的ros自带的Python环境会影响cv2的import，在你的机器上运行这一删除第20行代码
-sys.path.remove('/opt/ros/kinetic/lib/python2.7/dist-packages')
+
+# 机器上的ros自带的Python环境会影响cv2的import，在你的机器上运行这一删除下行代码
+ros_path = '/opt/ros/kinetic/lib/python2.7/dist-packages'
+if ros_path in sys.path:
+    sys.path.remove(ros_path)
 import cv2
 
 
@@ -27,7 +37,7 @@ class ServerAchieve:
 		self.mysel = selectors.DefaultSelector()
 
 		# rtmp视频流
-		self.cap = cv2.VideoCapture("rtmp://101.132.236.124/live/livestream")
+		self.cap = cv2.VideoCapture(RTMP_INPUT_URL)
 
 		# socket通信线程
 		self.server_tcp_thread = threading.Thread(target=self.connectClient, daemon=True)
@@ -54,7 +64,7 @@ class ServerAchieve:
 		    while(self.cap.isOpened()):
 	    		ret, frame = self.cap.read()	
 	    		if not ret:
-	    		    print("Opening camera is failed")
+	    		    logger.error("Opening camera is failed")
 	    		    break
 	    		self.video_queue.put(frame)
 	    		if self.video_queue.qsize() > 4:
@@ -66,7 +76,7 @@ class ServerAchieve:
 
 
 	def dealVideo(self):		
-		rtmpUrl = "rtmp://101.132.236.124/live/stream"
+		rtmpUrl = RTMP_OUTPUT_URL
 
 		# Get video information
 		fps = int(self.cap.get(cv2.CAP_PROP_FPS))
@@ -86,7 +96,7 @@ class ServerAchieve:
 		        '-pix_fmt', 'yuv420p',
 		        '-f', 'flv', 
 		        rtmpUrl]
-		print("deal Video process!")
+		logger.info("deal Video process!")
 
 		# 管道配置
 		# stdin的参数是PIPE，则Popen.stdin是一个可写的对象
@@ -127,18 +137,17 @@ class ServerAchieve:
 					connection.sendall(result_json.encode())    # 回馈信息给客户端
 				else:
 					callback_json = json.dumps(self.deal_data_queue.get())
-					print(callback_json)
 					connection.sendall(callback_json.encode())    # 回馈信息给客户端
-				print("read ......")
+				logger.debug("read ......")
 			else:
 				# 如果收到客户端发来的exit，则关闭与客户端的连接
-				print('closing.....')
+				logger.info('closing connection')
 				self.mysel.unregister(connection)
 				connection.close()
 
 		else:
 		    # 如果没有数据，释放连接
-		    print('closing.....')
+		    logger.info('closing connection (no data)')
 		    self.mysel.unregister(connection)
 		    connection.close()
 
@@ -146,14 +155,29 @@ class ServerAchieve:
 	def socketAccept(self, sock, mask):
 	    # "有新连接的回调"
 	    new_connection, addr = sock.accept()
-	    print('accept({})'.format(addr))
+	    logger.info('accept(%s)', addr)
 	    new_connection.setblocking(False)
+
+	    # --- authentication handshake ---
+	    if SOCKET_AUTH_TOKEN:
+	        try:
+	            new_connection.setblocking(True)
+	            token = new_connection.recv(1024).decode().strip()
+	            new_connection.setblocking(False)
+	            if token != SOCKET_AUTH_TOKEN:
+	                logger.warning('rejected unauthenticated connection from %s', addr)
+	                new_connection.close()
+	                return
+	        except Exception:
+	            new_connection.close()
+	            return
+
 	    self.mysel.register(new_connection, selectors.EVENT_READ, self.socketRead)
 			
 
 	def connectClient(self):
-		server_address = ('127.0.0.1', 10001)
-		print('starting up on {} port {}'.format(*server_address))
+		server_address = (SOCKET_HOST, SOCKET_PORT)
+		logger.info('starting up on %s port %s', *server_address)
 		server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 		server.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
 		server.setblocking(False)
@@ -163,16 +187,12 @@ class ServerAchieve:
 		self.mysel.register(server, selectors.EVENT_READ, self.socketAccept)
 
 		while True:
-		    print('waiting for I/O')    
+		    logger.debug('waiting for I/O')
 		    for key, mask in self.mysel.select(timeout=1):
 		        callback = key.data
-		        callback(key.fileobj, mask)		        
+		        callback(key.fileobj, mask)
 
 
 if __name__ == '__main__':
+	logging.basicConfig(level=logging.INFO)
 	sa = ServerAchieve()
-	while True:
-		try:
-			pass
-		except AttributeError:
-			pass

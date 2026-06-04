@@ -6,7 +6,9 @@ from torch.autograd import Variable
 import numpy as np
 
 import sys
-sys.path.remove('/opt/ros/kinetic/lib/python2.7/dist-packages')
+ros_path = '/opt/ros/kinetic/lib/python2.7/dist-packages'
+if ros_path in sys.path:
+    sys.path.remove(ros_path)
 import cv2 
 from util import *
 from darknet import Darknet
@@ -126,7 +128,7 @@ def write(output, img, motors_center):
                         cv2.rectangle(img, c1, c2, colors[1], 1)
                 else:
                     cv2.rectangle(img, c1, c2, colors[1], 1)
-            except:
+            except (NameError, IndexError, cv2.error):
                 pass
         elif cls == 2:
             cv2.rectangle(img, c1, c2, colors[0], 1)

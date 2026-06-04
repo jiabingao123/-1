@@ -1,12 +1,19 @@
 # -*- coding:utf-8 -*-
-# ffmpeg -re -stream_loop -1 -i traffic.flv -c copy -f flv rtmp://101.132.236.124/live/livestream
-# rtmp://101.132.236.124/live/stream
 import selectors
 import socket
-import pickle
 import json
+import logging
 
-import sys   	
+import os
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+from config import (
+    RTMP_INPUT_URL, RTMP_OUTPUT_URL,
+    SOCKET_HOST, SOCKET_PORT, SOCKET_AUTH_TOKEN,
+)
+
+logger = logging.getLogger(__name__)
+
 import threading
 import multiprocessing
 import subprocess as sp
@@ -32,8 +39,8 @@ class ServerAchieve:
 		self.server_tcp_thread = threading.Thread(target=self.connectClient, daemon=True)
 		self.server_tcp_thread.start()
 
-		self.cap = cv2.VideoCapture("rtmp://101.132.236.124/live/livestream")
-		print("cap init is completed")
+		self.cap = cv2.VideoCapture(RTMP_INPUT_URL)
+		logger.info("cap init is completed")
 
 
 		# self.recognize_thread = threading.Thread(target=self.tt1, daemon=True)
@@ -69,8 +76,8 @@ class ServerAchieve:
 			# data_dict['plate_info_list'] = recognize_plate(data_dict['frame'])
 			r_p = recognize_plate(frame)
 			if (len(r_p)):
-				print("have plate")
-				print(r_p[0])
+				logger.info("have plate")
+				logger.info(r_p[0])
 
 
 	def readVideo(self):
@@ -79,7 +86,7 @@ class ServerAchieve:
 		    	if True:#self.function_queue.get()['target_detect_is_open']:
 		    		ret, frame = self.cap.read()	
 		    		if not ret:
-		    		    print("Opening camera is failed")
+		    		    logger.error("Opening camera is failed")
 		    		    break
 		    		self.video_queue.put(frame)
 		    		if self.video_queue.qsize() > 4:
@@ -135,7 +142,7 @@ class ServerAchieve:
 
 	def dealVideo(self):
 		# 只有客户端选择check box时，才可以进行推流．（在进入这个函数之前）
-		rtmpUrl = "rtmp://101.132.236.124/live/stream"
+		rtmpUrl = RTMP_OUTPUT_URL
 
 		# Get video information
 		fps = int(self.cap.get(cv2.CAP_PROP_FPS))
@@ -155,7 +162,7 @@ class ServerAchieve:
 		        '-pix_fmt', 'yuv420p',
 		        '-f', 'flv', 
 		        rtmpUrl]
-		print("deal Video process!")
+		logger.info("deal Video process!")
 
 		# 管道配置
 		p = sp.Popen(command, stdin=sp.PIPE)
@@ -166,13 +173,13 @@ class ServerAchieve:
 		
 		# 加载模型
 		CUDA = torch.cuda.is_available()
-		print("Loading network.....")
+		logger.info("Loading network.....")
 		model = Darknet("../yolov3/cfg/yolov3.cfg")
 		#self.model = Darknet("../yolov3/cfg/yolov2-tiny.cfg")
 		model.load_weights("../yolov3/weights/yolov3.weights")
 		#self.model.load_weights("../yolov3/weights/yolov2-tiny.weights")
 
-		print("Network successfully loaded")
+		logger.info("Network successfully loaded")
 		model.net_info["height"] = 416
 		inp_dim = int(model.net_info["height"])
 		assert inp_dim % 32 == 0
@@ -250,26 +257,15 @@ class ServerAchieve:
 					# print("waiting send...222")
 					callback_json = json.dumps(self.result_queue.get())
 					connection.sendall(callback_json.encode())    # 回馈信息给客户端
-				print("read ......")
+				logger.debug("read ......")
 			else:
-				print('closing.....')
+				logger.info('closing connection')
 				self.mysel.unregister(connection)
 				connection.close()
-			# print('read({})'.format(client_address))
 
 		else:
 		    # 如果没有数据，释放连接
-		    print('closing.....')
-		    print('closing.....')
-		    print('closing.....')
-		    print('closing.....')
-		    print('closing.....')
-		    print('closing.....')
-		    print('closing.....')
-		    print('closing.....')
-		    print('closing.....')
-		    print('closing.....')
-		    print('closing.....')
+		    logger.info('closing connection (no data)')
 		    self.mysel.unregister(connection)
 		    connection.close()
 		    # 告诉主进程停止
@@ -279,14 +275,29 @@ class ServerAchieve:
 	def socketAccept(self, sock, mask):
 	    # "有新连接的回调"
 	    new_connection, addr = sock.accept()
-	    print('accept({})'.format(addr))
+	    logger.info('accept(%s)', addr)
 	    new_connection.setblocking(False)
+
+	    # --- authentication handshake ---
+	    if SOCKET_AUTH_TOKEN:
+	        try:
+	            new_connection.setblocking(True)
+	            token = new_connection.recv(1024).decode().strip()
+	            new_connection.setblocking(False)
+	            if token != SOCKET_AUTH_TOKEN:
+	                logger.warning('rejected unauthenticated connection from %s', addr)
+	                new_connection.close()
+	                return
+	        except Exception:
+	            new_connection.close()
+	            return
+
 	    self.mysel.register(new_connection, selectors.EVENT_READ, self.socketRead)
 			
 
 	def connectClient(self):
-		server_address = ('127.0.0.1', 10001)
-		print('starting up on {} port {}'.format(*server_address))
+		server_address = (SOCKET_HOST, SOCKET_PORT)
+		logger.info('starting up on %s port %s', *server_address)
 		server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 		server.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
 		server.setblocking(False)
@@ -296,24 +307,12 @@ class ServerAchieve:
 		self.mysel.register(server, selectors.EVENT_READ, self.socketAccept)
 
 		while True:
-		    print('waiting for I/O')
-		    
+		    logger.debug('waiting for I/O')
 		    for key, mask in self.mysel.select(timeout=1):
 		        callback = key.data
-		        callback(key.fileobj, mask)		        
-
-
-	def show_frame(self):
-		pass
-		# cv2.imshow('frame', self.frame)
-		# cv2.waitKey(self.FPS_MS)
+		        callback(key.fileobj, mask)
 
 
 if __name__ == '__main__':
+	logging.basicConfig(level=logging.INFO)
 	sa = ServerAchieve()
-	while True:
-		try:
-			# sa.show_frame()
-			pass
-		except AttributeError:
-			pass

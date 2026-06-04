@@ -65,7 +65,7 @@ def detect_people_if_violation(position):
 						 crosswalk_y1 < position[1] and crosswalk_y2 > position[1]:
 		return True 
 	else:
-		False
+		return False
 
 def detect_motor_if_in_ROI(position):
 	crosswalk_x1 = 100		# 给出人行道的ROI
@@ -77,7 +77,7 @@ def detect_motor_if_in_ROI(position):
 						 crosswalk_y1 < position[1] and crosswalk_y2 > position[1]:
 		return True 
 	else:
-		False
+		return False
 
 
 def get_motor_poisition(outputs):

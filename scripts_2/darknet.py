@@ -42,8 +42,8 @@ def parse_cfg(cfgfile):
     network to be built. Block is represented as a dictionary in the list
     
     """
-    file = open(cfgfile, 'r')
-    lines = file.read().split('\n')     #store the lines in a list
+    with open(cfgfile, 'r') as file:
+        lines = file.read().split('\n')     #store the lines in a list
     lines = [x for x in lines if len(x) > 0] #get read of the empty lines 
     lines = [x for x in lines if x[0] != '#']  
     lines = [x.rstrip().lstrip() for x in lines]
@@ -164,7 +164,7 @@ def create_modules(blocks):
             try:
                 batch_normalize = int(x["batch_normalize"])
                 bias = False
-            except:
+            except KeyError:
                 batch_normalize = 0
                 bias = True
                 
@@ -214,7 +214,7 @@ def create_modules(blocks):
             #end, if there exists one.
             try:
                 end = int(x["layers"][1])
-            except:
+            except (IndexError, KeyError):
                 end = 0
                 
             
@@ -378,7 +378,7 @@ class Darknet(nn.Module):
         
         try:
             return detections
-        except:
+        except UnboundLocalError:
             return 0
 
             
@@ -408,7 +408,7 @@ class Darknet(nn.Module):
                 model = self.module_list[i]
                 try:
                     batch_normalize = int(self.blocks[i+1]["batch_normalize"])
-                except:
+                except KeyError:
                     batch_normalize = 0
                 
                 conv = model[0]
@@ -491,7 +491,7 @@ class Darknet(nn.Module):
                 model = self.module_list[i]
                 try:
                     batch_normalize = int(self.blocks[i+1]["batch_normalize"])
-                except:
+                except KeyError:
                     batch_normalize = 0
                     
                 conv = model[0]

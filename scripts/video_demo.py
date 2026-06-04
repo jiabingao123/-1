@@ -123,8 +123,8 @@ def write(output, img, motors_center):
                         cv2.rectangle(img, c1, c2, colors[1], 1)
                 else:
                     cv2.rectangle(img, c1, c2, colors[1], 1)
-            except:
-                pass
+            except NameError:
+                cv2.rectangle(img, c1, c2, colors[1], 1)
         elif cls == 2:
             cv2.rectangle(img, c1, c2, colors[0], 1)
         elif cls == 9:

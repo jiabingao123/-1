@@ -198,8 +198,8 @@ class Main(QtWidgets.QMainWindow, Ui_MainWindow):
 						else:
 							self.license_graph.clear()
 							self.license_result.clear()	
-					except:
-						pass
+					except Exception as e:
+						print("Detection pipeline error: {}".format(e))
 
 					log_info = count_info_log + event_info_log + break_info_log
 					self.logQueue.put(log_info)			
@@ -238,8 +238,8 @@ class Main(QtWidgets.QMainWindow, Ui_MainWindow):
 			self.break_traffic_label.setVisible(False)
 			self.license_graph.clear()
 			self.license_result.clear()
-		except:
-			print("资源释放错误")
+		except Exception as e:
+			print("资源释放错误: {}".format(e))
 		
 
 

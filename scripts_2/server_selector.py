@@ -315,5 +315,5 @@ if __name__ == '__main__':
 		try:
 			# sa.show_frame()
 			pass
-		except AttributeError:
-			pass
+		except AttributeError as e:
+			print("AttributeError in main loop: {}".format(e))

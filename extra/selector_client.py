@@ -284,8 +284,8 @@ class Main(QtWidgets.QMainWindow, Ui_MainWindow):
 		try:
 			self.openFIleButton.setEnabled(True)
 			self.cap.release()
-		except:
-			print("资源释放错误")
+		except Exception as e:
+			print("资源释放错误: {}".format(e))
 		
 
 

@@ -78,8 +78,8 @@ def predict_transform(prediction, inp_dim, anchors, num_classes, CUDA = True):
     return prediction
 
 def load_classes(namesfile):
-    fp = open(namesfile, "r")
-    names = fp.read().split("\n")[:-1]
+    with open(namesfile, "r") as fp:
+        names = fp.read().split("\n")[:-1]
     return names
 
 def get_im_dim(im):
@@ -103,7 +103,7 @@ def write_results(prediction, confidence, num_classes, nms = True, nms_conf = 0.
 
     try:
         ind_nz = torch.nonzero(prediction[:,:,4]).transpose(0,1).contiguous()
-    except:
+    except (RuntimeError, IndexError):
         return 0
     
     
@@ -148,7 +148,7 @@ def write_results(prediction, confidence, num_classes, nms = True, nms_conf = 0.
         #Get the various classes detected in the image
         try:
             img_classes = unique(image_pred_[:,-1])
-        except:
+        except (IndexError, RuntimeError):
              continue
         #WE will do NMS classwise
         for cls in img_classes:
@@ -278,7 +278,7 @@ def write_results_half(prediction, confidence, num_classes, nms = True, nms_conf
     
     try:
         ind_nz = torch.nonzero(prediction[:,:,4]).transpose(0,1).contiguous()
-    except:
+    except (RuntimeError, IndexError):
         return 0
     
     
@@ -316,7 +316,7 @@ def write_results_half(prediction, confidence, num_classes, nms = True, nms_conf
         non_zero_ind =  (torch.nonzero(image_pred[:,4]))
         try:
             image_pred_ = image_pred[non_zero_ind.squeeze(),:]
-        except:
+        except (IndexError, RuntimeError):
             continue
         
         #Get the various classes detected in the image

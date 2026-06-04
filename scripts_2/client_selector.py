@@ -435,8 +435,8 @@ class Main(QtWidgets.QMainWindow, Ui_MainWindow):
 			self.break_traffic_label.setVisible(False)
 			self.license_graph.clear()
 			self.license_result.clear()
-		except:
-			print("资源释放错误")
+		except Exception as e:
+			print("资源释放错误: {}".format(e))
 		
 
 
